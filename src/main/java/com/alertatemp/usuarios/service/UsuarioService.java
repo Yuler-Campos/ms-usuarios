@@ -1,5 +1,7 @@
 package com.alertatemp.usuarios.service;
 
+import com.alertatemp.usuarios.dto.PerfilRequest;
+import com.alertatemp.usuarios.exception.ClaveIncorrectaException;
 import com.alertatemp.usuarios.exception.CredencialesInvalidasException;
 import com.alertatemp.usuarios.exception.RecursoNoEncontradoException;
 import com.alertatemp.usuarios.exception.UsuarioDuplicadoException;
@@ -53,6 +55,24 @@ public class UsuarioService {
             actual.setClave(datos.getClave());
         }
         return repository.save(actual);
+    }
+
+    public Usuario actualizarPerfil(String usuario, PerfilRequest datos) {
+        Usuario actual = buscar(usuario);
+        actual.setNombre(datos.nombre().trim());
+        actual.setTelefono(datos.telefono().trim());
+        actual.setCorreo(datos.correo().trim());
+        return repository.save(actual);
+    }
+
+    // ojo: si la clave actual no calza no se cambia nada
+    public void cambiarClave(String usuario, String claveActual, String claveNueva) {
+        Usuario actual = buscar(usuario);
+        if (!actual.getClave().equals(claveActual)) {
+            throw new ClaveIncorrectaException();
+        }
+        actual.setClave(claveNueva);
+        repository.save(actual);
     }
 
     public void eliminar(String usuario) {

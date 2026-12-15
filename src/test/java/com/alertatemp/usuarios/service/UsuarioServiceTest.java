@@ -1,5 +1,7 @@
 package com.alertatemp.usuarios.service;
 
+import com.alertatemp.usuarios.dto.PerfilRequest;
+import com.alertatemp.usuarios.exception.ClaveIncorrectaException;
 import com.alertatemp.usuarios.exception.CredencialesInvalidasException;
 import com.alertatemp.usuarios.exception.RecursoNoEncontradoException;
 import com.alertatemp.usuarios.exception.UsuarioDuplicadoException;
@@ -121,5 +123,45 @@ class UsuarioServiceTest {
         when(repository.existsById("operario1")).thenReturn(true);
         service.eliminar("operario1");
         verify(repository).deleteById("operario1");
+    }
+
+    @Test
+    void actualizarPerfilNoTocaRolNiClave() {
+        when(repository.findById("operario1")).thenReturn(Optional.of(carlos));
+        when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        Usuario r = service.actualizarPerfil("operario1", new PerfilRequest(" Carlos Rojas P. ", "+56 9 2222 2222", "nuevo@ejemplo.cl"));
+
+        assertThat(r.getNombre()).isEqualTo("Carlos Rojas P.");
+        assertThat(r.getCorreo()).isEqualTo("nuevo@ejemplo.cl");
+        assertThat(r.getRol()).isEqualTo(Rol.OPERARIO);
+        assertThat(r.getClave()).isEqualTo("Galpon123");
+    }
+
+    @Test
+    void cambiarClaveConLaActualCorrecta() {
+        when(repository.findById("operario1")).thenReturn(Optional.of(carlos));
+
+        service.cambiarClave("operario1", "Galpon123", "OtraClave9");
+
+        assertThat(carlos.getClave()).isEqualTo("OtraClave9");
+        verify(repository).save(carlos);
+    }
+
+    @Test
+    void cambiarClaveConLaActualIncorrectaFalla() {
+        when(repository.findById("operario1")).thenReturn(Optional.of(carlos));
+
+        assertThatThrownBy(() -> service.cambiarClave("operario1", "mala", "OtraClave9"))
+                .isInstanceOf(ClaveIncorrectaException.class);
+        assertThat(carlos.getClave()).isEqualTo("Galpon123");
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void existeElRolAdministrador() {
+        Usuario admin = new Usuario("admin1", "Galpon123", "Daniela", Rol.ADMINISTRADOR, "+56", "d@ejemplo.cl");
+        when(repository.findByRolOrderByNombre(Rol.ADMINISTRADOR)).thenReturn(List.of(admin));
+        assertThat(service.listar(Rol.ADMINISTRADOR)).extracting(Usuario::getUsuario).containsExactly("admin1");
     }
 }

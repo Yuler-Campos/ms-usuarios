@@ -24,6 +24,16 @@ public class ManejadorErrores {
         return respuesta(HttpStatus.UNAUTHORIZED, e.getMessage(), null);
     }
 
+    @ExceptionHandler(ClaveIncorrectaException.class)
+    public ResponseEntity<Map<String, Object>> claveIncorrecta(ClaveIncorrectaException e) {
+        return respuesta(HttpStatus.FORBIDDEN, e.getMessage(), null);
+    }
+
+    @ExceptionHandler(CodigoInvalidoException.class)
+    public ResponseEntity<Map<String, Object>> codigoInvalido(CodigoInvalidoException e) {
+        return respuesta(HttpStatus.BAD_REQUEST, e.getMessage(), null);
+    }
+
     @ExceptionHandler(UsuarioDuplicadoException.class)
     public ResponseEntity<Map<String, Object>> duplicado(UsuarioDuplicadoException e) {
         return respuesta(HttpStatus.CONFLICT, e.getMessage(), null);

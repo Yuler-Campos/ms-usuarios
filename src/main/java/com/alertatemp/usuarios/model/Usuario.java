@@ -11,6 +11,8 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 // mismos campos que Usuario.kt de la app
 // la clave es WRITE_ONLY: se recibe pero nunca sale en el json
@@ -36,6 +38,8 @@ public class Usuario {
 
     @NotNull(message = "El rol es obligatorio")
     @Enumerated(EnumType.STRING)
+    // varchar y no enum de mysql, así agregar un rol nuevo no rompe la tabla
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
     private Rol rol;
 

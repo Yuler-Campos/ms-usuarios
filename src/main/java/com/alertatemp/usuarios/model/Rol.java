@@ -1,5 +1,5 @@
 package com.alertatemp.usuarios.model;
 
 public enum Rol {
-    OPERARIO, SUPERVISOR, JEFATURA
+    OPERARIO, SUPERVISOR, JEFATURA, ADMINISTRADOR
 }

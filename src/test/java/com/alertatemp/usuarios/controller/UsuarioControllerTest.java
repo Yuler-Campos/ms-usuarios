@@ -14,7 +14,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Prueba de punta a punta de los endpoints contra H2 (con los datos iniciales cargados). */
+// endpoints de punta a punta contra h2, con los datos iniciales
 @SpringBootTest
 @AutoConfigureMockMvc
 class UsuarioControllerTest {
@@ -67,5 +67,78 @@ class UsuarioControllerTest {
                         .content("{\"usuario\":\"x\",\"clave\":\"1\",\"nombre\":\"\",\"rol\":\"OPERARIO\",\"telefono\":\"\",\"correo\":\"malo\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.correo").exists());
+    }
+
+    @Test
+    void cargaElUsuarioAdministrador() throws Exception {
+        mvc.perform(get("/api/usuarios").param("rol", "ADMINISTRADOR"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].usuario").value("admin1"));
+    }
+
+    @Test
+    void modificarPerfilYCambiarClave() throws Exception {
+        String json = "{\"usuario\":\"operario8\",\"clave\":\"Clave123\",\"nombre\":\"Prueba\",\"rol\":\"OPERARIO\","
+                + "\"telefono\":\"+56 9 0000 0000\",\"correo\":\"prueba@ejemplo.cl\"}";
+        mvc.perform(post("/api/usuarios").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isCreated());
+
+        mvc.perform(put("/api/usuarios/operario8/perfil").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Nombre Nuevo\",\"telefono\":\"+56 9 1234 5678\",\"correo\":\"nuevo@ejemplo.cl\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Nombre Nuevo"))
+                .andExpect(jsonPath("$.rol").value("OPERARIO"));
+        mvc.perform(put("/api/usuarios/operario8/perfil").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"\",\"telefono\":\"+56\",\"correo\":\"malo\"}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(put("/api/usuarios/operario8/clave").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"claveActual\":\"mala\",\"claveNueva\":\"Nueva1234\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/usuarios/operario8/clave").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"claveActual\":\"Clave123\",\"claveNueva\":\"Nueva1234\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/usuarios/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuario\":\"operario8\",\"clave\":\"Nueva1234\"}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(delete("/api/usuarios/operario8")).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void recuperarContrasenaConCodigo() throws Exception {
+        String json = "{\"usuario\":\"operario6\",\"clave\":\"Clave123\",\"nombre\":\"Recupera\",\"rol\":\"OPERARIO\","
+                + "\"telefono\":\"+56 9 0000 0000\",\"correo\":\"recupera@ejemplo.cl\"}";
+        mvc.perform(post("/api/usuarios").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isCreated());
+
+        mvc.perform(post("/api/usuarios/recuperacion/solicitar").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuario\":\"operario6\",\"correo\":\"otro@ejemplo.cl\"}"))
+                .andExpect(status().isNotFound());
+
+        String respuesta = mvc.perform(post("/api/usuarios/recuperacion/solicitar").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuario\":\"operario6\",\"correo\":\"recupera@ejemplo.cl\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.minutosValidez").value(10))
+                .andReturn().getResponse().getContentAsString();
+        String codigo = respuesta.replaceAll(".*\"codigoSimulado\":\"(\\d{6})\".*", "$1");
+        String otro = codigo.equals("000000") ? "111111" : "000000";
+
+        mvc.perform(post("/api/usuarios/recuperacion/restablecer").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuario\":\"operario6\",\"codigo\":\"" + otro + "\",\"claveNueva\":\"Nueva1234\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Código incorrecto. Te quedan 4 intentos"));
+        mvc.perform(post("/api/usuarios/recuperacion/restablecer").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuario\":\"operario6\",\"codigo\":\"" + codigo + "\",\"claveNueva\":\"Nueva1234\"}"))
+                .andExpect(status().isNoContent());
+        // el código ya se usó, no sirve dos veces
+        mvc.perform(post("/api/usuarios/recuperacion/restablecer").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuario\":\"operario6\",\"codigo\":\"" + codigo + "\",\"claveNueva\":\"Otra12345\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/usuarios/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuario\":\"operario6\",\"clave\":\"Nueva1234\"}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(delete("/api/usuarios/operario6")).andExpect(status().isNoContent());
     }
 }

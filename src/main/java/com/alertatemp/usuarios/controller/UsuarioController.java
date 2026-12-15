@@ -1,6 +1,8 @@
 package com.alertatemp.usuarios.controller;
 
+import com.alertatemp.usuarios.dto.CambioClaveRequest;
 import com.alertatemp.usuarios.dto.LoginRequest;
+import com.alertatemp.usuarios.dto.PerfilRequest;
 import com.alertatemp.usuarios.model.Rol;
 import com.alertatemp.usuarios.model.Usuario;
 import com.alertatemp.usuarios.service.UsuarioService;
@@ -62,6 +64,19 @@ public class UsuarioController {
         }
         validarEdicion(datos);
         return service.actualizar(usuario, datos);
+    }
+
+    // modificación de perfil: solo nombre, teléfono y correo
+    @PutMapping("/{usuario}/perfil")
+    public Usuario actualizarPerfil(@PathVariable String usuario, @Valid @RequestBody PerfilRequest datos) {
+        return service.actualizarPerfil(usuario, datos);
+    }
+
+    // cambio de clave desde el perfil, 204 si sale bien
+    @PutMapping("/{usuario}/clave")
+    public ResponseEntity<Void> cambiarClave(@PathVariable String usuario, @Valid @RequestBody CambioClaveRequest datos) {
+        service.cambiarClave(usuario, datos.claveActual(), datos.claveNueva());
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{usuario}")
